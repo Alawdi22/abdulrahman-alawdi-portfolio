@@ -128,7 +128,7 @@ export async function uploadProjectImage(form: FormData) {
   const file = form.get("image");
   if (!(file instanceof File) || file.size === 0) throw new Error("اختر صورة أولاً.");
   if (!file.type.startsWith("image/")) throw new Error("الملف يجب أن يكون صورة.");
-  if (file.size > 12 * 1024 * 1024) throw new Error("الحد الأقصى لحجم الصورة 12 ميجابايت.");
+  if (file.size > 4 * 1024 * 1024) throw new Error("الحد الأقصى لحجم الصورة 4 ميجابايت.");
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-90);
   const path = `${projectId}/${Date.now()}-${safeName}`;
   const { error: uploadError } = await db.storage.from("portfolio-media").upload(path, file, { contentType: file.type, upsert: false });
