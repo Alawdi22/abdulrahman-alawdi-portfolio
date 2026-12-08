@@ -121,3 +121,39 @@ export async function deleteService(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/"); revalidatePath("/en"); revalidatePath("/admin/services");
 }
+
+export async function uploadProjectImage(form: FormData) {
+  const db = await adminClient();
+  const projectId = value(form, "project_id");
+  const file = form.get("image");
+  if (!(file instanceof File) || file.size === 0) throw new Error("اختر صورة أولاً.");
+  if (!file.type.startsWith("image/")) throw new Error("الملف يجب أن يكون صورة.");
+  if (file.size > 12 * 1024 * 1024) throw new Error("الحد الأقصى لحجم الصورة 12 ميجابايت.");
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-90);
+  const path = `${projectId}/${Date.now()}-${safeName}`;
+  const { error: uploadError } = await db.storage.from("portfolio-media").upload(path, file, { contentType: file.type, upsert: false });
+  if (uploadError) throw new Error(uploadError.message);
+  await db.from("project_media").update({ is_cover: false }).eq("project_id", projectId);
+  const { error } = await db.from("project_media").insert({
+    project_id: projectId, storage_path: path, media_type: "image",
+    alt_ar: value(form, "alt_ar") || null, alt_en: value(form, "alt_en") || null,
+    is_cover: true, sort_order: Number(value(form, "sort_order") || 0),
+  });
+  if (error) {
+    await db.storage.from("portfolio-media").remove([path]);
+    throw new Error(error.message);
+  }
+  revalidatePath("/"); revalidatePath("/en"); revalidatePath("/admin/projects");
+  redirect("/admin/projects?image=uploaded");
+}
+
+export async function deleteProjectImage(form: FormData) {
+  const db = await adminClient();
+  const id = value(form, "media_id");
+  const path = value(form, "storage_path");
+  const { error } = await db.from("project_media").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  const { error: storageError } = await db.storage.from("portfolio-media").remove([path]);
+  if (storageError) throw new Error(storageError.message);
+  revalidatePath("/"); revalidatePath("/en"); revalidatePath("/admin/projects");
+}
