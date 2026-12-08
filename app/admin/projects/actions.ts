@@ -45,8 +45,18 @@ export async function createProject(form: FormData) {
 export async function updateProject(form: FormData) {
   const db = await adminClient();
   const id = value(form, "id");
+  const slug = value(form, "slug");
+  const titleAr = value(form, "title_ar");
+  const titleEn = value(form, "title_en");
+  const status = value(form, "status");
+  if (!id || !slug || !titleAr || !titleEn) {
+    throw new Error("معرّف المشروع والرابط والعنوانان العربي والإنجليزي مطلوبة.");
+  }
+  if (!["draft", "published", "archived"].includes(status)) {
+    throw new Error("حالة المشروع غير صالحة.");
+  }
   const { error } = await db.from("projects").update({
-    slug: value(form, "slug"), status: value(form, "status"),
+    slug, status,
     featured: form.get("featured") === "on",
     client_name: value(form, "client_name") || null,
     project_url: value(form, "project_url") || null,
@@ -57,7 +67,7 @@ export async function updateProject(form: FormData) {
   for (const locale of ["ar", "en"] as const) {
     const suffix = locale === "ar" ? "_ar" : "_en";
     const { error: tError } = await db.from("project_translations").upsert({
-      project_id: id, locale, title: value(form, "title" + suffix),
+      project_id: id, locale, title: locale === "ar" ? titleAr : titleEn,
       short_description: value(form, "short" + suffix) || null,
       description: value(form, "description" + suffix) || null,
     }, { onConflict: "project_id,locale" });
@@ -150,10 +160,16 @@ export async function uploadProjectImage(form: FormData) {
 export async function deleteProjectImage(form: FormData) {
   const db = await adminClient();
   const id = value(form, "media_id");
-  const path = value(form, "storage_path");
+  if (!id) throw new Error("معرّف الصورة مطلوب.");
+  const { data: media, error: lookupError } = await db
+    .from("project_media")
+    .select("storage_path")
+    .eq("id", id)
+    .single();
+  if (lookupError || !media) throw new Error(lookupError?.message || "الصورة غير موجودة.");
   const { error } = await db.from("project_media").delete().eq("id", id);
   if (error) throw new Error(error.message);
-  const { error: storageError } = await db.storage.from("portfolio-media").remove([path]);
+  const { error: storageError } = await db.storage.from("portfolio-media").remove([media.storage_path]);
   if (storageError) throw new Error(storageError.message);
   revalidatePath("/"); revalidatePath("/en"); revalidatePath("/admin/projects");
 }
