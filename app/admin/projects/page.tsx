@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createProject, updateProject, deleteProject, uploadProjectImage, deleteProjectImage } from "./actions";
 
 type Translation = { locale: string; title: string; short_description: string | null; description: string | null };
-type Media = { id:string; storage_path:string; media_type:string; is_cover:boolean; alt_ar:string|null; alt_en:string|null; sort_order:number };\ntype Project = { id: string; slug: string; status: string; featured: boolean; client_name: string | null; project_url: string | null; project_date: string | null; sort_order: number; project_translations: Translation[]; project_media: Media[] };
+type Media = { id:string; storage_path:string; media_type:string; is_cover:boolean; alt_ar:string|null; alt_en:string|null; sort_order:number };
+type Project = { id: string; slug: string; status: string; featured: boolean; client_name: string | null; project_url: string | null; project_date: string | null; sort_order: number; project_translations: Translation[]; project_media: Media[] };
 
 const field = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal";
 function TextField({label,name,value="",type="text"}:{label:string;name:string;value?:string;type?:string}) { return <label className="block text-sm font-semibold">{label}<input className={field} name={name} type={type} defaultValue={value}/></label>; }
@@ -12,7 +13,7 @@ export default async function ProjectsPage() {
  const db=await createClient(); if(!db) return <main className="p-8">إعدادات Supabase غير مكتملة.</main>;
  const {data:{user}}=await db.auth.getUser(); if(!user) redirect("/admin/login");
  const {data:profile}=await db.from("profiles").select("role").eq("id",user.id).maybeSingle(); if(profile?.role!=="admin") return <main dir="rtl" className="p-10">غير مصرح لك.</main>;
- const {data,error}=await db.from("projects").select("id,slug,status,featured,client_name,project_url,project_date,undefined").order("sort_order").order("created_at",{ascending:false});
+ const {data,error}=await db.from("projects").select("id,slug,status,featured,client_name,project_url,project_date,sort_order,project_translations(locale,title,short_description,description),project_media(id,storage_path,media_type,is_cover,alt_ar,alt_en,sort_order)").order("sort_order").order("created_at",{ascending:false});
  if(error) return <main dir="rtl" className="p-8 text-red-700">تعذر تحميل المشاريع: {error.message}</main>;
  const projects=(data??[]) as Project[];
  const t=(p:Project,l:string)=>p.project_translations?.find(x=>x.locale===l);
