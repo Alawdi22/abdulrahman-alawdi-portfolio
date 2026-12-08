@@ -20,14 +20,19 @@ export async function createProject(form: FormData) {
   const slug = value(form, "slug");
   const ar = value(form, "title_ar");
   const en = value(form, "title_en");
+  const status = value(form, "status") || "draft";
+  const sortOrder = Number(value(form, "sort_order") || 0);
   if (!slug || !ar || !en) throw new Error("الرابط والعنوانان العربي والإنجليزي مطلوبة.");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error("الرابط يجب أن يحتوي على أحرف إنجليزية صغيرة وأرقام وشرطات فقط.");
+  if (!["draft", "published", "archived"].includes(status)) throw new Error("حالة المشروع غير صالحة.");
+  if (!Number.isSafeInteger(sortOrder) || sortOrder < 0) throw new Error("ترتيب المشروع غير صالح.");
   const { data, error } = await db.from("projects").insert({
-    slug, status: value(form, "status") || "draft",
+    slug, status,
     featured: form.get("featured") === "on",
     client_name: value(form, "client_name") || null,
     project_url: value(form, "project_url") || null,
     project_date: value(form, "project_date") || null,
-    sort_order: Number(value(form, "sort_order") || 0),
+    sort_order: sortOrder,
   }).select("id").single();
   if (error || !data) throw new Error(error?.message || "تعذر إنشاء المشروع.");
   const { error: translationError } = await db.from("project_translations").insert([
@@ -80,6 +85,7 @@ export async function updateProject(form: FormData) {
 export async function deleteProject(form: FormData) {
   const db = await adminClient();
   const id = value(form, "id");
+  if (!id) throw new Error("معرّف المشروع مطلوب.");
   const { error } = await db.from("projects").delete().eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/"); revalidatePath("/en"); revalidatePath("/admin"); revalidatePath("/admin/projects");
@@ -108,6 +114,9 @@ export async function createService(form: FormData) {
 export async function updateService(form: FormData) {
   const db = await adminClient();
   const id = value(form, "id");
+  const titleAr = value(form, "title_ar");
+  const titleEn = value(form, "title_en");
+  if (!id || !titleAr || !titleEn) throw new Error("معرّف الخدمة واسماها بالعربية والإنجليزية مطلوبة.");
   const { error } = await db.from("services").update({
     icon: value(form, "icon") || null, is_active: form.get("is_active") === "on",
     sort_order: Number(value(form, "sort_order") || 0),
@@ -116,7 +125,7 @@ export async function updateService(form: FormData) {
   for (const locale of ["ar", "en"] as const) {
     const suffix = locale === "ar" ? "_ar" : "_en";
     const { error: tError } = await db.from("service_translations").upsert({
-      service_id: id, locale, title: value(form, "title" + suffix),
+      service_id: id, locale, title: locale === "ar" ? titleAr : titleEn,
       description: value(form, "description" + suffix) || null,
     }, { onConflict: "service_id,locale" });
     if (tError) throw new Error(tError.message);
@@ -127,7 +136,9 @@ export async function updateService(form: FormData) {
 
 export async function deleteService(form: FormData) {
   const db = await adminClient();
-  const { error } = await db.from("services").delete().eq("id", value(form, "id"));
+  const id = value(form, "id");
+  if (!id) throw new Error("معرّف الخدمة مطلوب.");
+  const { error } = await db.from("services").delete().eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/"); revalidatePath("/en"); revalidatePath("/admin/services");
 }
@@ -135,9 +146,10 @@ export async function deleteService(form: FormData) {
 export async function uploadProjectImage(form: FormData) {
   const db = await adminClient();
   const projectId = value(form, "project_id");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) throw new Error("معرّف المشروع غير صالح.");
   const file = form.get("image");
   if (!(file instanceof File) || file.size === 0) throw new Error("اختر صورة أولاً.");
-  if (!file.type.startsWith("image/")) throw new Error("الملف يجب أن يكون صورة.");
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) throw new Error("الصيغ المدعومة: JPG وPNG وWebP وGIF فقط.");
   if (file.size > 4 * 1024 * 1024) throw new Error("الحد الأقصى لحجم الصورة 4 ميجابايت.");
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-90);
   const path = `${projectId}/${Date.now()}-${safeName}`;
