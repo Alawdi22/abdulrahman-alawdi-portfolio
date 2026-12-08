@@ -1,0 +1,1 @@
+import {Portfolio} from "@/components/portfolio";export default function EnglishHome(){return <Portfolio locale="en"/>;}
