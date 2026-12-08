@@ -8,7 +8,7 @@ type Media = { id:string; storage_path:string; media_type:string; is_cover:boole
 type Project = { id: string; slug: string; status: string; featured: boolean; client_name: string | null; project_url: string | null; project_date: string | null; sort_order: number; project_translations: Translation[]; project_media: Media[] };
 
 const field = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal";
-function TextField({label,name,value="",type="text"}:{label:string;name:string;value?:string;type?:string}) { return <label className="block text-sm font-semibold">{label}<input className={field} name={name} type={type} defaultValue={value}/></label>; }
+function TextField({label,name,value="",type="text",required=false}:{label:string;name:string;value?:string;type?:string;required?:boolean}) { return <label className="block text-sm font-semibold">{label}<input className={field} name={name} type={type} defaultValue={value} required={required}/></label>; }
 export default async function ProjectsPage() {
  const db=await createClient(); if(!db) return <main className="p-8">إعدادات Supabase غير مكتملة.</main>;
  const {data:{user}}=await db.auth.getUser(); if(!user) redirect("/admin/login");
@@ -19,8 +19,8 @@ export default async function ProjectsPage() {
  const t=(p:Project,l:string)=>p.project_translations?.find(x=>x.locale===l);
  return <main dir="rtl" className="min-h-screen bg-[#f7f8f6]"><header className="border-b bg-white px-5 py-5"><div className="mx-auto flex max-w-6xl items-center justify-between"><div><Link href="/admin" className="text-sm font-bold text-teal">← لوحة التحكم</Link><h1 className="mt-2 text-2xl font-black">إدارة المشاريع</h1></div><Link href="/" className="text-sm font-bold">عرض الموقع ↗</Link></div></header><div className="mx-auto max-w-6xl space-y-8 px-5 py-8">
  <section className="rounded-2xl border bg-white p-6"><h2 className="mb-5 text-lg font-black">إضافة مشروع جديد</h2><form action={createProject} className="grid gap-4 md:grid-cols-2">
- <TextField label="عنوان المشروع بالعربية *" name="title_ar"/><TextField label="Project title (English) *" name="title_en"/>
- <TextField label="رابط المشروع (slug) *" name="slug"/><TextField label="اسم العميل" name="client_name"/>
+ <TextField label="عنوان المشروع بالعربية *" name="title_ar" required/><TextField label="Project title (English) *" name="title_en" required/>
+ <TextField label="رابط المشروع (slug) *" name="slug" required/><TextField label="اسم العميل" name="client_name"/>
  <TextField label="رابط خارجي" name="project_url"/><TextField label="تاريخ المشروع" name="project_date" type="date"/>
  <TextField label="وصف مختصر بالعربية" name="short_ar"/><TextField label="Short description (English)" name="short_en"/>
  <TextField label="الوصف بالعربية" name="description_ar"/><TextField label="Description (English)" name="description_en"/>
@@ -29,8 +29,8 @@ export default async function ProjectsPage() {
  <div className="md:col-span-2"><button className="rounded-xl bg-[#123047] px-6 py-3 font-bold text-white">حفظ المشروع</button></div></form></section>
  <section className="space-y-4"><div className="flex items-center justify-between"><h2 className="text-lg font-black">المشاريع الحالية ({projects.length})</h2></div>
  {projects.map(p=><article key={p.id} className="rounded-2xl border bg-white p-5"><form action={updateProject} className="grid gap-3 md:grid-cols-2">
- <input type="hidden" name="id" value={p.id}/><TextField label="العنوان العربي" name="title_ar" value={t(p,"ar")?.title}/><TextField label="العنوان الإنجليزي" name="title_en" value={t(p,"en")?.title}/>
- <TextField label="Slug" name="slug" value={p.slug}/><TextField label="العميل" name="client_name" value={p.client_name??""}/>
+ <input type="hidden" name="id" value={p.id}/><TextField label="العنوان العربي" name="title_ar" value={t(p,"ar")?.title} required/><TextField label="العنوان الإنجليزي" name="title_en" value={t(p,"en")?.title} required/>
+ <TextField label="Slug" name="slug" value={p.slug} required/><TextField label="العميل" name="client_name" value={p.client_name??""}/>
  <TextField label="الرابط" name="project_url" value={p.project_url??""}/><TextField label="التاريخ" name="project_date" value={p.project_date??""} type="date"/>
  <TextField label="وصف مختصر عربي" name="short_ar" value={t(p,"ar")?.short_description??""}/><TextField label="وصف مختصر إنجليزي" name="short_en" value={t(p,"en")?.short_description??""}/>
  <TextField label="الوصف العربي" name="description_ar" value={t(p,"ar")?.description??""}/><TextField label="الوصف الإنجليزي" name="description_en" value={t(p,"en")?.description??""}/>
